@@ -1,0 +1,23 @@
+# Optional: checks docs/openapi.yaml on every pull request that changes it,
+# so a broken spec can't be merged and published.
+name: Lint OpenAPI spec
+
+on:
+  pull_request:
+    paths:
+      - 'docs/openapi.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/openapi.yaml'
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Lint with Redocly CLI
+        run: npx --yes @redocly/cli lint docs/openapi.yaml

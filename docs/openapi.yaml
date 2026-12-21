@@ -21,31 +21,225 @@ openapi: 3.0.3
 info:
   title: Bookshop.org Product Lookup API
   version: "3.0.0"
+  # Introduction taken from the Notion page "Product lookup API 3.0" (sections "The problem
+  # being solved", "Simple examples" and "Authentication"), with these changes only:
+  #   - Dropped the "Successor to / Driven by / Implements" links (internal pages, and they
+  #     name partners).
+  #   - Examples changed to match this spec: /api/v3 -> /v3, product_descriptors -> metadata,
+  #     format -> formats (see TODO(confirm) 1-3 at the top of this file).
+  #   - "work lookup API" -> "fuzzy match endpoint"; trailing comma removed from a JSON example;
+  #     two small typos fixed; added the one-line note about replacing older APIs.
   description: |
-    The Product Lookup API connects products in your system with products on
-    [Bookshop.org](https://bookshop.org).
+    This API replaces the Ebook Lookup API and Product API 1.0.
 
-    Sometimes you and Bookshop.org refer to exactly the same ISBN. Other times you
-    want to map your products to *similar* products on the Bookshop side. Bookshop
-    treats two products as similar when they are instances of the same literary work:
-    they may differ in format (print vs. ebook), in bibliographic metadata, or in
-    language (a book and its translations).
+    ## The problem being solved
 
-    The API has two endpoints:
+    The product lookup API is designed to connect products on [Bookshop.org](https://bookshop.org) with similar products in your system. Sometimes you and Bookshop.org are referring to exactly the same ISBN, but sometimes you want to map your products to *similar* products on the Bookshop side.
 
-    - **Product lookup** is fast. Call it regularly with large numbers of ISBNs or
-      Bookshop SKUs, including the `fuzzy_match_id` values returned by fuzzy match.
-    - **Fuzzy match** maps a metadata description of a product to a Bookshop
-      identifier. It is slow, but once you have a satisfactory match for a product
-      you shouldn't need to call it again for that product. If you use ISBNs and your
-      products are generally in Bookshop's inventory, you probably don't need it.
+    Generally speaking, Bookshop considers two products are similar if they are instances of the same literary work. Similar products might differ in format (print and ebook versions of the same book), bibliographic metadata (slightly different titles for the same book), or language (a book and its translations).
 
-    Product groupings change over time (publisher changes, new paperback editions,
-    and so on), but for a given SKU the product lookup endpoint always returns the
-    instances of that work Bookshop is currently prioritizing.
+    The product API has two endpoints:
 
-    This API supersedes the Ebook Lookup API and Product API 1.0. API keys issued
-    for v1 or v2 also work with v3.
+    1. The **product lookup** endpoint, which can be used to query for specific instances of literary works known to Bookshop's inventory system.
+        - The product lookup endpoint is fast and can be called on a regular basis with large numbers of ISBNs or Bookshop SKUs, including SKUs obtained from the fuzzy match endpoint (below).
+    2. The **fuzzy match** endpoint, used to map a metadata description of a product onto a Bookshop SKU.
+        - If you use ISBNs to refer to products, and your products can generally be found in Bookshop's inventory, you probably don't need to use the fuzzy match endpoint.
+        - If you don't use ISBNs to refer to products, or your products generally can't be found in Bookshop's inventory, you'll need to run your product descriptions through the fuzzy match endpoint to get Bookshop identifiers. You can then pass those identifiers into the product lookup endpoint.
+        - The fuzzy match endpoint is slow, but once you get a satisfactory answer for a given product, you shouldn't need to call it again for that product.
+
+    Bookshop's product groupings will change over time. Books sometimes change publishers and ISBNs. Titles that were once available only in hardcover format will be joined by cheaper paperback editions. However, for a given SKU, the product lookup endpoint can always find whatever instances of that literary work Bookshop is prioritizing at the current moment.
+
+    ## Simple examples
+
+    ### Look up a product by ISBN
+
+    Let's suppose you've got a print ISBN, 9781644453155, which represents a paperback edition of *Taiwan Travelogue* by Shuang-zi Yang. To find Bookshop's product details for that ISBN, make an authenticated POST request to `https://api.bookshop.org/v3/{region}/products/lookup`, and send a `ProductQuery` object in the POST body.
+
+    For a simple lookup the `ProductQuery` is simple. Just include the ISBN you want to look up in a list called `skus`:
+
+    ```json
+    POST /v3/us/products/lookup
+    Content-Type: application/json
+
+    {
+      "skus": ["9781644453155"]
+    }
+    ```
+
+    You'll get back a JSON map which maps `9781644453155` to a list containing a single `Product` object. The `Product` object will include bibliographic information about the book, as well as the current paperback price and availability.
+
+    ```json
+    {
+      "products": {
+        "9781644453155": [
+          {
+            "title": "Taiwan Travelogue",
+            "subtitle": "A novel",
+            "author": "Shuang-zi Yang",
+            ...
+          }
+        ]
+      }
+    }
+    ```
+
+    ### Look up different formats for a product
+
+    Same ISBN as before, 9781644453155, but you want to get information about both print and ebook editions. You'll use the same endpoint but provide some extra configuration in the `ProductQuery` object you use to configure the lookup.
+
+    ```json
+    {
+      "skus": ["9781644453155"],
+      "formats": ["Print Book", "Ebook"]
+    }
+    ```
+
+    This time the response will encode two `Product` objects: one for the paperback edition of the book (which Bookshop currently prefers to sell over the hardcover edition) and one for the ebook edition.
+
+    ### Look up a product using metadata
+
+    Let's suppose you don't have the ISBN for the book, or your ISBN isn't found in Bookshop's inventory. You can't use the product lookup endpoint, since Bookshop doesn't know what book you're talking about. But you can use the fuzzy match endpoint to find the ID of the most similar product in Bookshop's inventory, then pass that ID into the product lookup endpoint, to find variants of that product.
+
+    To use the fuzzy match endpoint, POST a list of `WorkDescriptor` objects that describe the works you want to look up. This should include whatever bibliographic information you have about the book, as well as whatever internal ID and metadata you have associated with the product:
+
+    ```json
+    POST /v3/us/products/fuzzy-match
+
+    {
+      "metadata": [
+        {
+          "client_id": "taiwan_travelogue_shuang_zi_yang-10381", # Your internal ID for the book
+          "title": "Taiwan Travelogue",
+          "subtitle": "A novel",
+          "authors": ["Shuang-zi Yang"],
+          "language_code": "eng"
+        }
+      ]
+    }
+    ```
+
+    You'll get back a mapping of your internal ID to a `WorkMatch` object which includes a `fuzzy_match_id`.
+
+    ```json
+    {
+      "results": {
+        "taiwan_travelogue_shuang_zi_yang-10381": {
+          "authors": [
+            "Shuang-zi Yang",
+            "Lin King"
+          ],
+          "confidence": 1,
+          "fuzzy_match_id": "9781644453155",
+          "max_age": 5493755,
+          "subtitle": "A Novel",
+          "title": "Taiwan Travelogue"
+        }
+      }
+    }
+    ```
+
+    Now you can use the `fuzzy_match_id` in a `ProductQuery` object and pass it into the product lookup API, to get information on the various versions of *Taiwan Travelogue* available from Bookshop.
+
+    ```json
+    POST /v3/us/products/lookup
+    Content-Type: application/json
+
+    {
+      "skus": ["9781644453155"]
+    }
+    ```
+
+    In this example, Bookshop provides information on three versions of *Taiwan Travelogue*: a Korean paperback, an English ebook, and an English paperback:
+
+    ```json
+    {
+      "products": {
+        "9781644453155": [
+          {
+            "author": "Shuang-Zi Yang",
+            "availability": "available",
+            "contribution_amount": { "amount": "8.57", "currency": "USD" },
+            "contributors": [
+              { "name": "Shuang-Zi Yang", "roles": ["A01"] }
+            ],
+            "format": "Paperback",
+            "image_url": "https://images-us.bookshop.org/ingram/9791199242531.jpg?v=enc-v1",
+            "language": "kor",
+            "product_url": "https://bookshop.org/p/books/taiwan-travelogue-a-novel-shuang-zi-yang/2cfb217dca24d0fb?ean=9791199242531&next=t&pl=false&singleFormat=true",
+            "published_date": "2025-11-25",
+            "publisher": "Matisse Blue",
+            "sales_price": { "amount": "85.68", "currency": "USD" },
+            "sku": "9791199242531",
+            "subjects": [
+              { "code": "FIC019000", "type": "BISAC" }
+            ],
+            "subtitle": "",
+            "title": "Taiwan Travelogue"
+          },
+          {
+            "author": "Shuang-zi Yang",
+            "availability": "available",
+            "contribution_amount": { "amount": "1.2", "currency": "USD" },
+            "contributors": [
+              { "name": "Shuang-zi Yang", "roles": ["A01"] },
+              { "name": "Lin King", "roles": ["B06"] }
+            ],
+            "format": "Ebook",
+            "image_url": "https://images-us.bookshop.org/ingram/9781644453162.jpg?v=cb927d334446b0c6419b594776117d2b",
+            "language": "eng",
+            "product_url": "https://bookshop.org/p/books/taiwan-travelogue-a-novel-shuang-zi-yang/2cfb217dca24d0fb?ean=9781644453162&next=t&pl=false&singleFormat=true",
+            "published_date": "2024-11-12",
+            "publisher": "Graywolf Press",
+            "sales_price": { "amount": "11.99", "currency": "USD" },
+            "sku": "9781644453162",
+            "subjects": [
+              { "code": "FIC019000", "type": "BISAC" },
+              { "code": "FIC014000", "type": "BISAC" },
+              { "code": "FIC018000", "type": "BISAC" }
+            ],
+            "subtitle": "A Novel",
+            "title": "Taiwan Travelogue"
+          },
+          {
+            "author": "Shuang-zi Yang",
+            "availability": "available",
+            "contribution_amount": { "amount": "1.68", "currency": "USD" },
+            "contributors": [
+              { "name": "Shuang-zi Yang", "roles": ["A01"] },
+              { "name": "Lin King", "roles": ["B06"] }
+            ],
+            "format": "Paperback",
+            "image_url": "https://images-us.bookshop.org/ingram/9781644453155.jpg?v=cb927d334446b0c6419b594776117d2b",
+            "language": "eng",
+            "product_url": "https://bookshop.org/p/books/taiwan-travelogue-a-novel-shuang-zi-yang/2cfb217dca24d0fb?ean=9781644453155&next=t&pl=false&singleFormat=true",
+            "published_date": "2024-11-12",
+            "publisher": "Graywolf Press",
+            "sales_price": { "amount": "16.78", "currency": "USD" },
+            "sku": "9781644453155",
+            "subjects": [
+              { "code": "FIC019000", "type": "BISAC" },
+              { "code": "FIC014000", "type": "BISAC" },
+              { "code": "FIC018000", "type": "BISAC" }
+            ],
+            "subtitle": "A Novel",
+            "title": "Taiwan Travelogue"
+          }
+        ]
+      }
+    }
+    ```
+
+    `9781644453155` is a long-lived identifier. Store it locally, and you shouldn't need to use the fuzzy match endpoint again for this product.
+
+    ## Authentication
+
+    You should have an API key issued by Bookshop at the start of our partnership. If you were given an API key for use with the v1 or v2 APIs, the same key will work with the v3 API.
+
+    The API key should be provided with each request you make to the Bookshop API, in the `X-API-Key` HTTP header:
+
+    ```
+    X-API-Key: my-key
+    ```
 
 servers:
   - url: https://api.bookshop.org
