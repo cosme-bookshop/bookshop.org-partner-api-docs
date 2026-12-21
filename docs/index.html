@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Bookshop.org Partner API</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="API reference for Bookshop.org partner APIs." />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      // Scalar API Reference (open source, MIT). Renders openapi.yaml from this same folder.
+      // To pin a version so updates never change the page unexpectedly, replace
+      // "@scalar/api-reference" below with "@scalar/api-reference@<version>".
+      import { createApiReference } from 'https://cdn.jsdelivr.net/npm/@scalar/api-reference/esm.js'
+
+      createApiReference('#app', {
+        url: './openapi.yaml',
+
+        // "Try it" requests go straight from the reader's browser to api.bookshop.org,
+        // which only works if the API allows CORS requests from this site.
+        // If it doesn't, you could uncomment the line below to route requests through
+        // Scalar's proxy instead, but partners' API keys would then pass through a
+        // third-party server. Check with engineering before doing that.
+        // proxyUrl: 'https://proxy.scalar.com',
+      })
+    </script>
+  </body>
+</html>
