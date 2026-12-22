@@ -24,31 +24,6 @@
         // third-party server. Check with engineering before doing that.
         // proxyUrl: 'https://proxy.scalar.com',
       })
-
-      // Partner application form (Notion). Scalar strips iframes out of the spec's
-      // introduction, so this script adds the form right after the paragraph in the
-      // "Get API access" section that links to it. If FORM_URL changes, update the link
-      // in openapi.yaml too; the form only appears where that exact link is found.
-      const FORM_URL = 'https://hushed-screen-d24.notion.site/ebd//43dd3e5fab4a81d98708c1bec2265525'
-
-      function embedApplicationForm() {
-        if (document.getElementById('partner-application-form')) return
-        const link = [...document.querySelectorAll('a')].find((a) => a.href === FORM_URL)
-        const paragraph = link && link.closest('p')
-        if (!paragraph) return
-        const frame = document.createElement('iframe')
-        frame.id = 'partner-application-form'
-        frame.src = FORM_URL
-        frame.title = 'Bookshop.org API partner application form'
-        frame.width = '100%'
-        frame.height = '600'
-        frame.style.border = '0'
-        frame.style.borderRadius = '8px'
-        paragraph.after(frame)
-      }
-
-      // Scalar renders (and re-renders) the page after load, so keep watching for the link.
-      new MutationObserver(embedApplicationForm).observe(document.body, { childList: true, subtree: true })
     </script>
   </body>
 </html>
