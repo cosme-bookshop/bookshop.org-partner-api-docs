@@ -38,8 +38,6 @@ info:
 
     If the form doesn't load, [open the application form in a new tab](https://hushed-screen-d24.notion.site/ebd//43dd3e5fab4a81d98708c1bec2265525).
 
-    <iframe src="https://hushed-screen-d24.notion.site/ebd//43dd3e5fab4a81d98708c1bec2265525" width="100%" height="600" frameborder="0" allowfullscreen></iframe>
-
     ## The problem being solved
 
     The product lookup API is designed to connect products on [Bookshop.org](https://bookshop.org) with similar products in your system. Sometimes you and Bookshop.org are referring to exactly the same ISBN, but sometimes you want to map your products to *similar* products on the Bookshop side.
