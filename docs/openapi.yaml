@@ -21,6 +21,7 @@ openapi: 3.0.3
 info:
   title: Bookshop.org Product Lookup API
   version: "3.0.0"
+  termsOfService: https://bookshop.org/info/bookshop-org-api-terms-and-conditions
   # Introduction taken from the Notion page "Product lookup API 3.0" (sections "The problem
   # being solved", "Simple examples" and "Authentication"), with these changes only:
   #   - Dropped the "Successor to / Driven by / Implements" links (internal pages, and they
@@ -35,6 +36,8 @@ info:
     ## Get API access
 
     To request an API key, [fill out the application form](https://hushed-screen-d24.notion.site/ebd//43dd3e5fab4a81d98708c1bec2265525). We'll review your application and follow up by email.
+
+    Use of the API is subject to the [Bookshop.org API Terms and Conditions](https://bookshop.org/info/bookshop-org-api-terms-and-conditions).
 
     ## The problem being solved
 
